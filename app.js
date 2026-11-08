@@ -254,7 +254,7 @@ $('#geoDepot').onclick=async()=>{const g=$('#geoMsg'),key=$('#sTT').value.trim()
 const IS_ANDROID=/Android/i.test(navigator.userAgent);
 let alarmDay=null;function alarmDate(min){const d=new Date((alarmDay||$('#paceDay').value||todayISO())+'T00:00:00');d.setMinutes(min);return d}
 function icsFile(min,label){const d=alarmDate(min),z=x=>String(x).padStart(2,'0'),f=x=>`${x.getFullYear()}${z(x.getMonth()+1)}${z(x.getDate())}T${z(x.getHours())}${z(x.getMinutes())}00`,e=new Date(+d+5*60e3);
- const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//AGR Driver//EN','BEGIN:VEVENT',`UID:${+d}-${label.replace(/\W/g,'')}@agr-driver`,`DTSTAMP:${f(new Date())}`,`DTSTART:${f(d)}`,`DTEND:${f(e)}`,`SUMMARY:${label}`,'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${label}`,'TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+ const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Sleepy Cat//EN','BEGIN:VEVENT',`UID:${+d}-${label.replace(/\W/g,'')}@agr-driver`,`DTSTAMP:${f(new Date())}`,`DTSTART:${f(d)}`,`DTEND:${f(e)}`,`SUMMARY:${label}`,'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${label}`,'TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download=label.replace(/\W+/g,'-').toLowerCase()+'.ics';a.click()}
 function alarm(min,label){const n=$('#alarmNote');if(!IS_ANDROID){n.innerHTML='<span class="err">Alarms work on the Android phone only.</span> <a href="#" id="icsDl">Download a calendar reminder (.ics) instead</a>';$('#icsDl').onclick=e=>{e.preventDefault();icsFile(min,label)};return}
  const t=((min%1440)+1440)%1440,h=Math.floor(t/60),m=t%60;
@@ -340,7 +340,13 @@ function showChanges(before){const ch=LS.get('changes',{}),list=[];
 async function withDiff(fn){const before=snapAll();await fn();showChanges(before);weekView()}
 function summary(){const n=DATA.notices.length,c=Object.values(DATA.cards).reduce((a,v)=>a+Object.keys(v).length,0);$('#dataSummary').textContent=`On this phone: ${n} notices, ${c} running cards`+((DATA.normal||[]).map(b=>`, normal duty book ${b.timetable} (${b.duties.length} duties)`).join(''))+'.'}
 $('#fCsv').onchange=e=>withDiff(async()=>{let r;try{r=await importCsvs([...e.target.files].filter(f=>!/\.pdf$/i.test(f.name)))}catch(err){$('#impMsg').className='err';$('#impMsg').textContent='CSV import failed: '+(err&&err.message||err);return}$('#impMsg').className='ok';await reload();$('#impMsg').textContent=`Imported ${r.pack} notice list rows and ${r.dut} duties.`;weekView();e.target.value=''});
-async function doPdfs(files,pre=''){const msg=$('#impMsg');msg.className='muted';
+async function sniff(f){const b=new Uint8Array(await f.slice(0,1024).arrayBuffer());if(b[0]===0x50&&b[1]===0x4b&&b[2]===3&&b[3]===4)return'zip';for(let i=0;i<b.length-3;i++)if(b[i]===0x25&&b[i+1]===0x50&&b[i+2]===0x44&&b[i+3]===0x46)return'pdf';return /\.zip$/i.test(f.name)?'zip':/\.pdf$/i.test(f.name)?'pdf':''}
+async function expandZips(files){const out=[],notes=[];for(const f of files){const k=await sniff(f);if(k==='pdf'){out.push(f.type==='application/pdf'?f:new File([f],/\.pdf$/i.test(f.name)?f.name:f.name+'.pdf',{type:'application/pdf'}));continue}
+  if(k!=='zip'){notes.push(`${f.name}: not a PDF or zip, skipped`);continue}
+  try{const {unzipSync}=await import('./vendor/fflate.mjs');const base=n=>n.split(/[\\/]/).pop();const all=unzipSync(new Uint8Array(await f.arrayBuffer()),{filter:x=>/\.pdf$/i.test(x.name)&&!/(^|[\\/])(__MACOSX|\.)/.test(x.name)});
+   const names=Object.keys(all);for(const n of names)out.push(new File([all[n]],base(n),{type:'application/pdf'}));notes.push(`${f.name}: ${names.length} PDF${names.length===1?'':'s'} inside`)}
+  catch(e){notes.push(`${f.name}: could not open the zip (${e.message||e})`)}}return{files:out,notes}}
+async function doPdfs(files,pre=''){const msg=$('#impMsg');msg.className='muted';{const z=await expandZips(files);files=z.files;if(z.notes.length)pre+=z.notes.map(esc).join('<br>')+'<br>'}
  {const keep=[],wds=[];for(const f of files){try{const pages=await readPdfPages(f);if(looksLikeWds(pages))wds.push(f);else keep.push(f)}catch(e){keep.push(f)}}
   for(const f of wds)await fillFromRosterFile(f);files=keep;if(wds.length&&!files.length){msg.className='ok';msg.textContent=(pre||'')+'Roster read for your week (PDF not kept).';return}}
  try{if(!files.length){msg.textContent=(pre||'')+'Nothing left to import.';return}const r=await importPdfs(files,m=>msg.textContent='Reading '+m);await reload();
@@ -389,7 +395,7 @@ async function fillFromRosterFile(file){const box=$('#rosterBox');
   showRosterConfirm(row,file.name||'roster PDF')}
  catch(e){if(box){box.hidden=false;box.innerHTML=`<p class="err">Could not read that file: ${esc(e&&e.message||e)}</p><button class="b s" id="rosterCancel">OK</button>`;$('#rosterCancel').onclick=()=>{box.hidden=true;box.innerHTML=''}}}}
 
-const APP_VERSION='agr-v44';{const v=document.getElementById('appVer');if(v){v.textContent='App version '+APP_VERSION;if(window.caches)caches.keys().then(k=>{v.textContent+=' · offline copy '+(k.filter(x=>/^agr-v/.test(x)).join(', ')||'none yet')})}}
+const APP_VERSION='agr-v45';{const v=document.getElementById('appVer');if(v){v.textContent='App version '+APP_VERSION;if(window.caches)caches.keys().then(k=>{v.textContent+=' · offline copy '+(k.filter(x=>/^agr-v/.test(x)).join(', ')||'none yet')})}}
 if('serviceWorker'in navigator){let had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update()})});navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)location.reload();had=true})}
 // ---- Swipe between tabs (follows the top menu order) ----
 (function(){const order=[...document.querySelectorAll('nav button')].map(b=>b.dataset.t);let s=null;
@@ -530,7 +536,7 @@ async function shareInbox(){const q=new URLSearchParams(location.search);if(!q.h
  let items=[];const err=q.get('err')||'',deadline=Date.now()+3000;
  while(Date.now()<deadline){items=(await idb.get('kv','shareInbox'))||[];if(items.length)break;await new Promise(r=>setTimeout(r,100))}
  try{history.replaceState(null,'',location.pathname+'#set')}catch(e){}
- if(!items.length){msg.className='err';msg.textContent='Nothing was received from the share'+(err?` (${err})`:'')+'. Try again, or use Load PDFs. If AGR Driver is missing from the Share list, or shares never arrive, remove the app from your home screen and add it again from Chrome.';return}
+ if(!items.length){msg.className='err';msg.textContent='Nothing was received from the share'+(err?` (${err})`:'')+'. Try again, or use Load PDFs. If Sleepy Cat is missing from the Share list, or shares never arrive, open the updated app in Chrome first. Android may take time to refresh the Share list. Do not clear site data.';return}
  await idb.put('kv','shareInbox',[]);
  const files=items.map(x=>new File([x.blob],x.name||'shared.pdf',{type:x.type||'application/pdf'}));await withDiff(async()=>{await doPdfs(files,`Shared from another app: ${files.length} file${files.length>1?'s':''}.<br>`)});msg.scrollIntoView({block:'start'})}
 shareInbox();

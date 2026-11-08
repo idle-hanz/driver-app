@@ -1,6 +1,6 @@
 {
- "name": "AGR Driver",
- "short_name": "AGR Driver",
+ "name": "Sleepy Cat",
+ "short_name": "Sleepy Cat",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
@@ -39,7 +39,12 @@
      "accept": [
       "application/pdf",
       ".pdf",
-      "application/octet-stream"
+      "application/zip",
+      "application/x-zip-compressed",
+      "application/x-zip",
+      "multipart/x-zip",
+      "application/octet-stream",
+      ".zip"
      ]
     }
    ]
