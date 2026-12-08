@@ -45,3 +45,6 @@ table.brk tr.early td{opacity:.3}table.brk tr.tap{cursor:pointer}table.brk tr.ou
 .rosterbox{border:2px solid #4a7bd0;border-radius:10px;padding:10px;margin:10px 0}
 
 .vh{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0}
+/* Brief highlight on the roster confirm box after a roster PDF is read */
+.rosterbox.rosterflash{animation:rosterflash 2.4s ease-out}@keyframes rosterflash{0%,35%{box-shadow:0 0 0 5px #ffb300;border-color:#ffb300}100%{box-shadow:0 0 0 0 transparent}}
+a.getlatest{display:inline-block;text-decoration:none;background:#2a3570;color:#fff;border-radius:8px;padding:12px 14px;font-size:16px;margin:6px 4px 0 0}.packline{font-weight:600;margin:6px 0}

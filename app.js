@@ -1,7 +1,7 @@
 import {oldFiles,deleteOld,idb,wipe,importCsvs,importPdfs,loadData,renderPages,reparseIfOld,ensureSheet,dropDocs,readPdfPages,findWdsRow,looksLikeWds,pdfjs} from './lib.js';
 const $=s=>document.querySelector(s),DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 // this app's localStorage keys; 'Clear my data' removes only these (other apps share this origin)
-const OWN_KEYS=['changes','covBack','covTravel','covering','duties','hours','lsLastNote','lsNotif','remDismiss','settings','spareOff','ttCache'];
+const OWN_KEYS=['packLoaded','changes','covBack','covTravel','covering','duties','hours','lsLastNote','lsNotif','remDismiss','settings','spareOff','ttCache'];
 const LS={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set:(k,v)=>localStorage.setItem(k,JSON.stringify(v))};
 const DEF={depot:'Arnos Grove LU depot, Palmers Road, London N11',depotLL:'',homeLL:'',journey:35,margin:15,lie:30,allow:17,boAllow:0,ready:5,tt:'',};
 const _st=LS.get('settings',{});if(_st.ready===undefined)delete _st.lie;let S=Object.assign({},DEF,_st),DATA={notices:[],cards:{},compact:{}};
@@ -341,15 +341,15 @@ async function withDiff(fn){const before=snapAll();await fn();showChanges(before
 function summary(){const n=DATA.notices.length,c=Object.values(DATA.cards).reduce((a,v)=>a+Object.keys(v).length,0);$('#dataSummary').textContent=`On this phone: ${n} notices, ${c} running cards`+((DATA.normal||[]).map(b=>`, normal duty book ${b.timetable} (${b.duties.length} duties)`).join(''))+'.'}
 $('#fCsv').onchange=e=>withDiff(async()=>{let r;try{r=await importCsvs([...e.target.files].filter(f=>!/\.pdf$/i.test(f.name)))}catch(err){$('#impMsg').className='err';$('#impMsg').textContent='CSV import failed: '+(err&&err.message||err);return}$('#impMsg').className='ok';await reload();$('#impMsg').textContent=`Imported ${r.pack} notice list rows and ${r.dut} duties.`;weekView();e.target.value=''});
 async function sniff(f){const b=new Uint8Array(await f.slice(0,1024).arrayBuffer());if(b[0]===0x50&&b[1]===0x4b&&b[2]===3&&b[3]===4)return'zip';for(let i=0;i<b.length-3;i++)if(b[i]===0x25&&b[i+1]===0x50&&b[i+2]===0x44&&b[i+3]===0x46)return'pdf';return /\.zip$/i.test(f.name)?'zip':/\.pdf$/i.test(f.name)?'pdf':''}
-async function expandZips(files){const out=[],notes=[];for(const f of files){const k=await sniff(f);if(k==='pdf'){out.push(f.type==='application/pdf'?f:new File([f],/\.pdf$/i.test(f.name)?f.name:f.name+'.pdf',{type:'application/pdf'}));continue}
+async function expandZips(files){const out=[],notes=[],zips=[];for(const f of files){const k=await sniff(f);if(k==='pdf'){out.push(f.type==='application/pdf'?f:new File([f],/\.pdf$/i.test(f.name)?f.name:f.name+'.pdf',{type:'application/pdf'}));continue}
   if(k!=='zip'){notes.push(`${f.name}: not a PDF or zip, skipped`);continue}
   try{const {unzipSync}=await import('./vendor/fflate.mjs');const base=n=>n.split(/[\\/]/).pop();const all=unzipSync(new Uint8Array(await f.arrayBuffer()),{filter:x=>/\.pdf$/i.test(x.name)&&!/(^|[\\/])(__MACOSX|\.)/.test(x.name)});
-   const names=Object.keys(all);for(const n of names)out.push(new File([all[n]],base(n),{type:'application/pdf'}));notes.push(`${f.name}: ${names.length} PDF${names.length===1?'':'s'} inside`)}
-  catch(e){notes.push(`${f.name}: could not open the zip (${e.message||e})`)}}return{files:out,notes}}
-async function doPdfs(files,pre=''){const msg=$('#impMsg');msg.className='muted';{const z=await expandZips(files);files=z.files;if(z.notes.length)pre+=z.notes.map(esc).join('<br>')+'<br>'}
+   const names=Object.keys(all);for(const n of names)out.push(new File([all[n]],base(n),{type:'application/pdf'}));notes.push(`${f.name}: ${names.length} PDF${names.length===1?'':'s'} inside`);zips.push({name:f.name,n:names.length})}
+  catch(e){notes.push(`${f.name}: could not open the zip (${e.message||e})`)}}return{files:out,notes,zips}}
+async function doPdfs(files,pre=''){const msg=$('#impMsg');msg.className='muted';{const z=await expandZips(files);files=z.files;if(z.notes.length)pre+=z.notes.map(esc).join('<br>')+'<br>';let zp=(z.zips||[]).filter(x=>x.n>0).pop()}
  {const keep=[],wds=[];for(const f of files){try{const pages=await readPdfPages(f);if(looksLikeWds(pages))wds.push(f);else keep.push(f)}catch(e){keep.push(f)}}
   for(const f of wds)await fillFromRosterFile(f);files=keep;if(wds.length&&!files.length){msg.className='ok';msg.textContent=(pre||'')+'Roster read for your week (PDF not kept).';return}}
- try{if(!files.length){msg.textContent=(pre||'')+'Nothing left to import.';return}const r=await importPdfs(files,m=>msg.textContent='Reading '+m);await reload();
+ try{if(!files.length){msg.textContent=(pre||'')+'Nothing left to import.';return}const r=await importPdfs(files,m=>msg.textContent='Reading '+m);await reload();if(zp&&r&&r.pdfs>0)notePack(zp.name);
   msg.className=r.errors.length?'err':'ok';msg.innerHTML=pre+(r.normal?r.normal.map(esc).join('<br>')+'<br>':'')+`${r.pdfs} of ${r.files} PDFs loaded, ${r.rcPages} running card pages found, ${r.compactPages} compact duties indexed.`+(r.errors.length?'<br>Problems:<br>'+r.errors.map(esc).join('<br>'):'')+(r.rcPages===0&&r.pdfs&&!r.normal?'<br>No running card (RC-…) PDFs were found. Select the RC driver book files too.':'')}
  catch(err){msg.className='err';msg.textContent='Import failed: '+(err&&err.message||err)}weekView()}
 $('#fPdf').onchange=e=>withDiff(async()=>{await doPdfs([...e.target.files]);e.target.value=''});
@@ -360,6 +360,22 @@ $('#clearData').onclick=async()=>{if(!confirm('Delete all notices, PDFs, duties,
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),4000)}
 reparseIfOld().then(r=>{if(r)toast('Updated card data')}).catch(e=>toast('Card data update failed: '+(e&&e.message||e))).then(reload).then(()=>{const w=new URLSearchParams(location.search).get('week');wkOptions();if(w){const e=sat(w);if(![...$('#wk').options].some(x=>x.value===e))$('#wk').insertAdjacentHTML('afterbegin',`<option value="${e}">w/e Sat ${e}</option>`);$('#wk').value=e}weekView();cardView();
  const hm=(location.hash||'').slice(1).split('/'),tab=hm[0];if(tab&&document.querySelector(`nav button[data-t="${tab}"]`)){if(tab==='card'&&/^\d{4}-\d\d-\d\d$/.test(hm[1]||''))cardFromWeek=hm[1];document.querySelector(`nav button[data-t="${tab}"]`).click()}});
+// After a roster PDF is read and the "Confirm your week" box is ready: go to the Week tab and bring the box (and its confirm button) into view
+function jumpToRosterConfirm(){const box=$('#rosterBox');if(!box||box.hidden||!box.querySelector('#rosterApply'))return;
+ const wb=document.querySelector('nav button[data-t=week]');if(wb&&!wb.classList.contains('on'))wb.click();
+ requestAnimationFrame(()=>{box.scrollIntoView({behavior:'smooth',block:'center'});
+  box.classList.remove('rosterflash');void box.offsetWidth;box.classList.add('rosterflash');setTimeout(()=>box.classList.remove('rosterflash'),2600);
+  const b=box.querySelector('#rosterApply');if(b)try{b.focus({preventScroll:true})}catch(e){}})}
+// ---- Loaded pack: remember which zip was last loaded (name + date loaded on this phone). Pack date only from the name AGR-full-pack-YYYYMMDD[letter]. ----
+function notePack(name){LS.set('packLoaded',{name:String(name||''),at:new Date().toISOString()});packView()}
+function packDateFromName(name){const m=String(name||'').match(/AGR-full-pack-(\d{4})(\d{2})(\d{2})(?!\d)/i);if(!m)return null;
+ const d=new Date(+m[1],+m[2]-1,+m[3]);return d.getFullYear()===+m[1]&&d.getMonth()===+m[2]-1&&d.getDate()===+m[3]?d:null}
+function packView(){const el=$('#packLoaded');if(!el)return;const p=LS.get('packLoaded',null);
+ if(!p||!p.name){el.textContent='No pack loaded yet.';return}
+ const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],pd=packDateFromName(p.name),at=new Date(p.at);
+ const ld=isNaN(at)?'':`${at.getDate()} ${MON[at.getMonth()]}`;
+ el.textContent=(pd?`Loaded pack: ${pd.getDate()} ${MON[pd.getMonth()]} ${pd.getFullYear()}`:`Loaded pack: ${p.name}`)+(ld?` (loaded ${ld})`:'')}
+packView();
 // ---- Fill week from roster (Weekly Display Sheet). Staff number from Settings; names never kept. ----
 let rosterPending=null;
 function staffNo(){return String(S.staffNo||'').replace(/\D/g,'')}
@@ -392,10 +408,10 @@ async function fillFromRosterFile(file){const box=$('#rosterBox');
   if(row.err==='staff'){toast('Save your staff number (7 or 8 digits) in Settings first');return}
   if(row.err==='missing'){if(box){box.hidden=false;box.innerHTML=`<p class="err">No row matched your staff number on this roster.</p><p class="muted">Check the number in Settings. The roster PDF is not kept on this phone.</p><button class="b s" id="rosterCancel">OK</button>`;$('#rosterCancel').onclick=()=>{box.hidden=true;box.innerHTML=''}}return}
   if(!row.ok){if(box){box.hidden=false;box.innerHTML=`<p class="err">Could not read your row (${esc(row.err)}).</p><button class="b s" id="rosterCancel">OK</button>`;$('#rosterCancel').onclick=()=>{box.hidden=true;box.innerHTML=''}}return}
-  showRosterConfirm(row,file.name||'roster PDF')}
+  showRosterConfirm(row,file.name||'roster PDF');jumpToRosterConfirm()}
  catch(e){if(box){box.hidden=false;box.innerHTML=`<p class="err">Could not read that file: ${esc(e&&e.message||e)}</p><button class="b s" id="rosterCancel">OK</button>`;$('#rosterCancel').onclick=()=>{box.hidden=true;box.innerHTML=''}}}}
 
-const APP_VERSION='agr-v45';{const v=document.getElementById('appVer');if(v){v.textContent='App version '+APP_VERSION;if(window.caches)caches.keys().then(k=>{v.textContent+=' · offline copy '+(k.filter(x=>/^agr-v/.test(x)).join(', ')||'none yet')})}}
+const APP_VERSION='agr-v46';{const v=document.getElementById('appVer');if(v){v.textContent='App version '+APP_VERSION;if(window.caches)caches.keys().then(k=>{v.textContent+=' · offline copy '+(k.filter(x=>/^agr-v/.test(x)).join(', ')||'none yet')})}}
 if('serviceWorker'in navigator){let had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update()})});navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)location.reload();had=true})}
 // ---- Swipe between tabs (follows the top menu order) ----
 (function(){const order=[...document.querySelectorAll('nav button')].map(b=>b.dataset.t);let s=null;
@@ -538,5 +554,5 @@ async function shareInbox(){const q=new URLSearchParams(location.search);if(!q.h
  try{history.replaceState(null,'',location.pathname+'#set')}catch(e){}
  if(!items.length){msg.className='err';msg.textContent='Nothing was received from the share'+(err?` (${err})`:'')+'. Try again, or use Load PDFs. If Sleepy Cat is missing from the Share list, or shares never arrive, open the updated app in Chrome first. Android may take time to refresh the Share list. Do not clear site data.';return}
  await idb.put('kv','shareInbox',[]);
- const files=items.map(x=>new File([x.blob],x.name||'shared.pdf',{type:x.type||'application/pdf'}));await withDiff(async()=>{await doPdfs(files,`Shared from another app: ${files.length} file${files.length>1?'s':''}.<br>`)});msg.scrollIntoView({block:'start'})}
+ const files=items.map(x=>new File([x.blob],x.name||'shared.pdf',{type:x.type||'application/pdf'}));await withDiff(async()=>{await doPdfs(files,`Shared from another app: ${files.length} file${files.length>1?'s':''}.<br>`)});if(rosterPending&&$('#rosterApply'))jumpToRosterConfirm();else msg.scrollIntoView({block:'start'})}
 shareInbox();

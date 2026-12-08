@@ -1,4 +1,4 @@
-const V='agr-v45';const CORE=['./','index.html','app.js','lib.js','style.css','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png','favicon.png','stations.json','vendor/pdf.min.mjs','vendor/pdf.worker.min.mjs','vendor/fflate.mjs'];
+const V='agr-v46';const CORE=['./','index.html','app.js','lib.js','style.css','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png','favicon.png','stations.json','vendor/pdf.min.mjs','vendor/pdf.worker.min.mjs','vendor/fflate.mjs'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(CORE)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('agr-v')&&x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 // Share target (cold-start safe): respondWith immediately; await formData + IndexedDB write complete; only then redirect.
