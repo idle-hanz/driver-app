@@ -48,3 +48,71 @@ table.brk tr.early td{opacity:.3}table.brk tr.tap{cursor:pointer}table.brk tr.ou
 /* Brief highlight on the roster confirm box after a roster PDF is read */
 .rosterbox.rosterflash{animation:rosterflash 2.4s ease-out}@keyframes rosterflash{0%,35%{box-shadow:0 0 0 5px #ffb300;border-color:#ffb300}100%{box-shadow:0 0 0 0 transparent}}
 a.getlatest{display:inline-block;text-decoration:none;background:#2a3570;color:#fff;border-radius:8px;padding:12px 14px;font-size:16px;margin:6px 4px 0 0}.packline{font-weight:600;margin:6px 0}
+
+/* Phone layout: one-handed, readable, obvious controls */
+.topbar{position:sticky;top:0;z-index:5}
+header{position:static;padding:calc(8px + env(safe-area-inset-top)) 12px 8px}
+nav{position:static;overflow:hidden}
+nav button{flex:1 1 0;min-width:0;min-height:48px;padding:8px 2px;font-size:15px;border-bottom:3px solid transparent}
+nav button.on{background:#24306a;color:#fff;border-bottom:3px solid #dc241f;font-weight:700}
+main{padding:12px 12px calc(28px + env(safe-area-inset-bottom))}
+.toast{bottom:calc(16px + env(safe-area-inset-bottom))}
+label{font-size:16px;color:#d5def5}
+.muted{font-size:16px;color:#d5def5}
+td,th{font-size:16px;padding:8px 4px}
+input,select,textarea{min-height:48px;font-size:16px}
+button.b,label.b,a.b,a.getlatest{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin:8px 0 0;padding:12px 14px;font-size:18px;font-weight:700;text-align:center;text-decoration:none;background:#dc241f;color:#fff;border:0;border-radius:8px}
+button.b.s,label.b.s,a.b.s,a.getlatest{background:#334080;border:1px solid #b7c6ee;font-weight:600}
+button:disabled{opacity:.45}
+.wkrow button.b{width:auto;min-width:48px;min-height:48px;margin:0;flex:0 0 auto;padding:8px 14px;font-size:22px}
+.wkrow{gap:8px}
+.rem .b{width:auto;min-height:48px;margin:0;flex:none;padding:10px 14px}
+.hacts{display:flex;gap:8px;margin-top:8px}
+.hacts .b{width:auto;flex:1;margin:0}
+.day{display:block;cursor:default;padding:12px 0}
+.daytop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+button.chev{position:static;transform:none;display:flex;align-items:center;justify-content:center;width:48px;height:48px;min-height:48px;padding:0;margin:0;font-size:32px;line-height:1;background:#334080;color:#fff;border:1px solid #b7c6ee;border-radius:8px;flex:none}
+.day input{font-size:22px;font-weight:800}
+.todaycard{border:2px solid #dc241f}
+.todaycard input{font-size:32px;font-weight:800;text-align:center}
+.todaytitle{font-size:20px}
+.daymeta{font-size:18px;margin:8px 0}
+.chips{margin-top:8px}
+.chip{min-height:48px;padding:10px 14px;font-size:16px}
+.coved{margin-right:0}
+.pulist{display:flex;flex-direction:column;gap:8px;margin:8px 0}
+.purow,.mealrow,.tailrow{display:block;width:100%;text-align:left;background:#101734;color:#eef;border-radius:8px;padding:10px 12px;min-height:48px}
+.purow .putop{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.purow .putrain,.purow .putime{font-size:22px;font-weight:800}
+.purow .puplace{font-size:16px;color:#d5def5;margin-top:2px}
+.purow.pu{box-shadow:inset 0 2px 0 #3a4a7a}
+.purow.early{opacity:.35}
+.purow.late{opacity:.65;font-style:italic}
+.purow.inb{background:#22305a}
+.purow.edge{background:#3a4fa0;outline:2px solid #ffd24a}
+.purow.outb{opacity:.5}
+.purow.before{opacity:.4;text-decoration:line-through}
+.purow .getoffTag{display:inline-block;margin-top:6px;font-size:16px;padding:4px 8px}
+.mealrow{background:#1d2a1d;color:#cfe8cf;border:2px solid #3a7d44}
+.mealrow.before{opacity:.4}
+.tailrow{background:#123a1f;color:#cfe9d4;font-weight:600}
+.hlog{padding:12px 0;border-bottom:1px solid #334}
+.hlog .hl1{font-size:18px;font-weight:700}
+.hlog .hl2{font-size:16px;color:#d5def5;margin-top:2px}
+.keytime{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:4px 0}
+.keytime span{font-size:18px}
+.keytime b{font-size:36px;font-weight:800;line-height:1.1}
+#paceOut td{font-size:17px;padding:10px 4px}
+summary{min-height:48px;display:flex;align-items:center;font-size:18px;font-weight:700;color:#fff;cursor:pointer}
+label.checkrow{display:flex;align-items:center;gap:12px;min-height:48px;font-size:18px}
+label.checkrow input{width:28px;height:28px;min-height:28px;flex:none}
+.trainhead{flex-wrap:wrap}
+.pagehint.top{top:calc(env(safe-area-inset-top) + 96px)}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #ffd24a;outline-offset:2px}
+[hidden]{display:none !important}
+input.vh{min-height:0;height:1px;width:1px}
+.wkrow input,.wkrow select{flex:1;min-width:0;width:auto}
+.todaycard .daymeta{font-size:20px}
+.todaycard .daymeta b{font-size:28px}
+.pick button{min-height:48px;padding:12px 14px;font-size:16px}
+.coved .englist .chip{min-height:48px;padding:8px 4px}

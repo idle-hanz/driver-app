@@ -1,37 +1,200 @@
-<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sleepy Cat</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#003688"><link rel="icon" href="icon-192.png"><link rel="stylesheet" href="style.css"><link rel="icon" type="image/png" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"></head><body>
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sleepy Cat</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#003688">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+</head>
+<body>
+<div class="topbar">
 <header>Sleepy Cat · Piccadilly</header>
-<nav><button data-t="week" class="on">Week</button><button data-t="card">Card &amp; trains</button><button data-t="pace">Pacing</button><button data-t="hours">Hours</button><button data-t="set">Settings</button></nav>
+<nav>
+<button type="button" data-t="week" class="on">Week</button>
+<button type="button" data-t="card">Card</button>
+<button type="button" data-t="pace">Pacing</button>
+<button type="button" data-t="hours">Hours</button>
+<button type="button" data-t="set">Settings</button>
+</nav>
+</div>
 <main>
-<section id="week" class="on"><div id="lsW"></div><div id="remW"></div><div id="tmrW"></div><div class="card"><label for="wk">Week ending (Saturday)</label><div class="wkrow"><button class="b s" id="wkPrev" aria-label="Previous week">‹</button><select id="wk"></select><button class="b s" id="wkNext" aria-label="Next week">›</button></div><button class="b s" id="wkNow">This week</button>
-<div id="days"></div><button class="b" id="saveWeek">Save week</button>
-<p style="margin-top:10px"><button class="b s" id="rosterBtn" type="button">Fill week from roster</button>
-<input type="file" id="fRoster" accept="application/pdf,.pdf,image/*" class="vh"></p>
+<section id="week" class="on">
+<div id="todayBox"></div>
+<div id="lsW"></div>
+<div id="remW"></div>
+<div id="tmrW"></div>
+<div class="card">
+<label for="wk">Week ending (Saturday)</label>
+<div class="wkrow">
+<button class="b s" id="wkPrev" type="button" aria-label="Previous week">‹</button>
+<select id="wk"></select>
+<button class="b s" id="wkNext" type="button" aria-label="Next week">›</button>
+</div>
+<button class="b s" id="wkNow" type="button">This week</button>
+<button class="b s" id="rosterBtn" type="button">Load roster</button>
+<input type="file" id="fRoster" accept="application/pdf,.pdf,image/*" class="vh">
 <div id="rosterBox" class="rosterbox" hidden></div>
-
-<p class="muted" id="wkMsg"></p></div></section>
-<section id="card"><div class="card"><input type="hidden" id="cardDay"><div id="cardHead"></div><div id="cardInfo"></div><details id="browse"><summary>Look up any running card on this phone</summary><label>Notice</label><select id="bNotice"></select><label>Duty</label><select id="bDuty"></select></details></div><div id="cardPages"></div><div id="cardTrains"><h2 class="trainsh">Trains</h2><div id="lineStatus" class="muted"></div><div class="card" id="myTrains"></div><p class="muted">Live TfL data, information only. Your pick-up time is always the booked time on the running card. Updates every 30 s.</p>
-<details class="card" id="allTrains"><summary>All trains · Find a train</summary><label for="ftNum">Find a train (train number)</label><div class="wkrow"><input id="ftNum" inputmode="numeric" pattern="[0-9]*" placeholder="e.g. 364"><button class="b" id="ftGo" style="margin:0">Find</button></div><div id="ftOut"></div><hr><label>Station</label><select id="stn"></select><button class="b s" id="refT">Refresh</button><div id="tlist"></div></details></div></section>
-<section id="pace"><div id="lsP"></div><div id="tmrP"></div><div class="card"><label>Day</label><select id="paceDay"></select><div id="paceOut"></div>
-<button class="b" id="drive">Drive to work</button><button class="b s" id="leaveAlarm">Set leave-home alarm</button><button class="b s" id="alarmBtn">Set wake-up alarm</button><p class="muted" id="alarmNote">These open the phone's Clock app with the time filled in.</p></div>
+<p class="muted" id="wkMsg"></p>
+<div id="days"></div>
+<button class="b s" id="saveWeek" type="button">Save week</button>
+</div>
 </section>
-<section id="hours"><div class="card"><button class="b" id="boBtn" style="width:100%;font-size:20px">Arrived at book-off</button><p class="muted">Uses your location once (only while the app is open) and TfL arrivals to pre-fill the form below. Check and edit before saving.</p><div id="boOut"></div></div><div class="card"><label>Date</label><input type="date" id="hDate"><label>Duty</label><input id="hDuty" inputmode="numeric">
-<label>Arrived at book-off (time)</label><input id="hTime" type="time"><label>Book-off station</label><input id="hStation"><label>Overtime (minutes)</label><input id="hOT" type="number" min="0" value="0"><label>Finish point</label><select id="hFin"><option>Book-off travel</option><option>Finished on platform</option></select>
-<label>Train driven</label><input id="hDriven" inputmode="numeric"><label><input type="checkbox" id="hSame" checked style="width:auto"> Same train travelled back on</label><label>Train travelled back on</label><input id="hTrain" inputmode="numeric"><label>Notes</label><input id="hNote">
-<button class="b" id="hAdd">Add to log</button><button class="b s" id="hCsv">Export CSV</button></div><div class="card"><table id="hTab"></table></div></section>
-<section id="set"><div class="card"><b>My files (stay on this phone only)</b>
-<label><b>Easiest:</b> pick the whole folder (e.g. "Driver App Phone Files") — CSVs and PDFs are imported together</label><input type="file" id="fDir" webkitdirectory multiple>
-<label>Or notice CSVs: notice_pack.csv and P26-xxx.csv (select several)</label><input type="file" id="fCsv" multiple>
-<label>Duty book PDFs: RC-P26xxx-AGR.pdf <b>and</b> P26xxx-AGR.pdf (select several — Ctrl+A in the file window)</label><input type="file" id="fPdf" multiple>
-<p><a class="b s getlatest" href="https://drive.google.com/drive/folders/1e8dY7cb4u_sfKHzMfkWN1jf2PTMb05JE" target="_blank" rel="noopener">Get latest files</a></p><p class="muted">Opens the shared Drive folder. Tap the newest zip, then load it here. If Drive says you need access, tap Request access and Jon will share it with you.</p><p class="packline" id="packLoaded"></p>
-<p class="muted">You can also share a PDF or ZIP from WhatsApp, Gmail or Files: press and hold the file, tap Share, then pick Sleepy Cat. Just tapping the file in WhatsApp will not open it in the app.</p>
-<p class="muted" id="impMsg"></p><div id="changes"></div><p class="muted" id="dataSummary"></p><button class="b s" id="delOld">Delete old files</button> <span class="muted" id="delMsg"></span><br><button class="b s" id="clearData">Clear my data</button><p class="muted" id="appVer"></p><p class="muted">Share › Sleepy Cat missing, or shared files not arriving? Open the updated app in Chrome first. Android may take time to refresh its Share list. Do not clear site data; your loaded files and settings are stored on this phone.</p></div><div class="card"><b>Line status</b><p class="muted">The app checks TfL line status when you open it, when you come back to it, and every 3 minutes while it is open on a work day. It cannot check when the app is closed: phones stop web apps running in the background, so don't rely on notifications to wake you.</p><button class="b s" id="lsNotif">Turn on line status notifications</button><p class="muted" id="lsNotifMsg"></p></div><div class="card">
-<label for="sStaff">My staff number (stays on this phone)</label><input id="sStaff" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="7 or 8 digits"><p class="muted">Your staff number (7 or 8 digits, leading 0 optional). Used only to find your own row on a Weekly Display Sheet. Names are never stored.</p>
-<label>Depot address / destination for Maps (not confirmed — entrance thought to be off Palmers Road)</label><input id="sDepot">
-<label>Depot lat,lon (for TomTom; optional)</label><input id="sDepotLL" placeholder="51.61,-0.13"><button class="b s" id="geoDepot">Find depot from address (TomTom)</button><label>Home lat,lon (stays on this phone)</label><input id="sHomeLL" placeholder="51.6,-0.1"><button class="b s" id="geoHome">Use my current location as home</button><p class="muted" id="geoMsg"></p>
-<label>Usual journey time (minutes)</label><input id="sJourney" type="number"><label>Safety margin (minutes)</label><input id="sMargin" type="number">
-<label>Lie-down at the depot before sign-on (minutes)</label><input id="sLie" type="number"><label>Spare covering: walk / book-on allowance after book-on (minutes)</label><input id="sAllow" type="number"><label>Spare covering: book-off allowance before spare finish (minutes)</label><input id="sBoAllow" type="number">
-<button class="b s" id="geoTest">Test location</button><pre id="geoTestOut" class="muted" style="white-space:pre-wrap"></pre><label>TomTom API key (optional, free tier — stays on this phone)</label><input id="sTT">
-
-<button class="b" id="saveSet">Save settings</button><p class="muted" id="setMsg"></p></div></section>
-</main><script type="module" src="app.js"></script></body></html>
+<section id="card">
+<div class="card">
+<input type="hidden" id="cardDay">
+<div id="cardHead"></div>
+<div id="cardInfo"></div>
+<details id="browse">
+<summary>Look up a card</summary>
+<label for="bNotice">Notice</label>
+<select id="bNotice"></select>
+<label for="bDuty">Duty</label>
+<select id="bDuty"></select>
+</details>
+</div>
+<div id="cardTrains">
+<h2 class="trainsh">Trains</h2>
+<div id="lineStatus" class="muted"></div>
+<div class="card" id="myTrains"></div>
+<p class="muted">Live TfL data, information only. Your pick-up time is always the booked time on the running card. Updates every 30 s.</p>
+<details class="card" id="allTrains">
+<summary>Find a train</summary>
+<label for="ftNum">Train number</label>
+<div class="wkrow">
+<input id="ftNum" inputmode="numeric" pattern="[0-9]*" placeholder="Train number">
+<button class="b" id="ftGo" type="button">Find</button>
+</div>
+<div id="ftOut"></div>
+<hr>
+<label for="stn">Station</label>
+<select id="stn"></select>
+<button class="b s" id="refT" type="button">Refresh</button>
+<div id="tlist"></div>
+</details>
+</div>
+<div id="cardPages"></div>
+</section>
+<section id="pace">
+<div id="lsP"></div>
+<div id="tmrP"></div>
+<div class="card">
+<label for="paceDay">Day</label>
+<select id="paceDay"></select>
+<div id="paceKey"></div>
+<div id="paceActs" hidden>
+<button class="b" id="drive" type="button">Drive to work</button>
+<button class="b s" id="leaveAlarm" type="button">Leave-home alarm</button>
+<button class="b s" id="alarmBtn" type="button">Wake-up alarm</button>
+<p class="muted" id="alarmNote">These open the phone's Clock app with the time filled in.</p>
+</div>
+<div id="paceOut"></div>
+</div>
+</section>
+<section id="hours">
+<div class="card">
+<button class="b" id="boBtn" type="button">Arrived at book-off</button>
+<p class="muted">Uses your location once (only while the app is open) and TfL arrivals to pre-fill the form below. Check and edit before saving.</p>
+<div id="boOut"></div>
+</div>
+<div class="card">
+<label for="hDate">Date</label>
+<input type="date" id="hDate">
+<label for="hDuty">Duty</label>
+<input id="hDuty" inputmode="numeric">
+<label for="hTime">Arrived at book-off (time)</label>
+<input id="hTime" type="time">
+<label for="hStation">Book-off station</label>
+<input id="hStation">
+<label for="hOT">Overtime (minutes)</label>
+<input id="hOT" type="number" min="0" value="0">
+<label for="hFin">Finish point</label>
+<select id="hFin">
+<option>Book-off travel</option>
+<option>Finished on platform</option>
+</select>
+<label for="hDriven">Train driven</label>
+<input id="hDriven" inputmode="numeric">
+<label class="checkrow"><input type="checkbox" id="hSame" checked> Same train back</label>
+<label for="hTrain">Train travelled back on</label>
+<input id="hTrain" inputmode="numeric">
+<label for="hNote">Notes</label>
+<input id="hNote">
+<button class="b" id="hAdd" type="button">Add to log</button>
+<button class="b s" id="hCsv" type="button">Export CSV</button>
+</div>
+<div class="card">
+<div id="hTab"></div>
+</div>
+</section>
+<section id="set">
+<div class="card">
+<b>My files (stay on this phone only)</b>
+<label class="b loadpdf" for="fPdf">Load PDFs</label>
+<input type="file" id="fPdf" multiple class="vh">
+<a class="b s getlatest" href="https://drive.google.com/drive/folders/1e8dY7cb4u_sfKHzMfkWN1jf2PTMb05JE" target="_blank" rel="noopener">Get latest files</a>
+<p class="packline" id="packLoaded"></p>
+<p class="muted" id="impMsg"></p>
+<div id="changes"></div>
+<p class="muted" id="dataSummary"></p>
+<details class="help">
+<summary>How to load files</summary>
+<p class="muted">Get latest files opens the shared Drive folder. Tap the newest zip, then Load PDFs. If Drive says you need access, tap Request access and Jon will share it with you.</p>
+<p class="muted">You can also share a PDF or ZIP from WhatsApp, Gmail or Files. Press and hold the file, tap Share, then pick Sleepy Cat. Tapping the file in WhatsApp will not open it here.</p>
+<p class="muted">Share › Sleepy Cat missing, or shared files not arriving? Open the updated app in Chrome first. Android may take time to refresh its Share list. Do not clear site data. Your loaded files and settings stay on this phone.</p>
+<p><b>Other ways to load</b></p>
+<label class="b s" for="fDir">Load a folder</label>
+<input type="file" id="fDir" webkitdirectory multiple class="vh">
+<label class="b s" for="fCsv">Load notice CSVs</label>
+<input type="file" id="fCsv" multiple class="vh">
+</details>
+<button class="b s" id="delOld" type="button">Delete old files</button>
+<span class="muted" id="delMsg"></span>
+<button class="b s" id="clearData" type="button">Clear my data</button>
+<p class="muted" id="appVer"></p>
+</div>
+<div class="card">
+<b>Line status</b>
+<p class="muted">The app checks TfL line status when you open it, when you come back to it, and every 3 minutes while it is open on a work day. It cannot check when the app is closed: phones stop web apps running in the background, so don't rely on notifications to wake you.</p>
+<button class="b s" id="lsNotif" type="button">Turn on line status notifications</button>
+<p class="muted" id="lsNotifMsg"></p>
+</div>
+<div class="card">
+<label for="sStaff">My staff number (stays on this phone)</label>
+<input id="sStaff" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="7 or 8 digits">
+<p class="muted">Your staff number (7 or 8 digits, leading 0 optional). Used only to find your own row on a Weekly Display Sheet. Names are never stored.</p>
+<label for="sDepot">Depot address / destination for Maps (not confirmed — entrance thought to be off Palmers Road)</label>
+<input id="sDepot">
+<label for="sDepotLL">Depot lat,lon (for TomTom; optional)</label>
+<input id="sDepotLL" placeholder="51.61,-0.13">
+<button class="b s" id="geoDepot" type="button">Find depot from address (TomTom)</button>
+<label for="sHomeLL">Home lat,lon (stays on this phone)</label>
+<input id="sHomeLL" placeholder="51.6,-0.1">
+<button class="b s" id="geoHome" type="button">Use my current location as home</button>
+<p class="muted" id="geoMsg"></p>
+<label for="sJourney">Usual journey time (minutes)</label>
+<input id="sJourney" type="number">
+<label for="sMargin">Safety margin (minutes)</label>
+<input id="sMargin" type="number">
+<label for="sLie">Lie-down at the depot before sign-on (minutes)</label>
+<input id="sLie" type="number">
+<label for="sAllow">Spare covering: walk / book-on allowance after book-on (minutes)</label>
+<input id="sAllow" type="number">
+<label for="sBoAllow">Spare covering: book-off allowance before spare finish (minutes)</label>
+<input id="sBoAllow" type="number">
+<button class="b s" id="geoTest" type="button">Test location</button>
+<pre id="geoTestOut" class="muted" style="white-space:pre-wrap"></pre>
+<label for="sTT">TomTom API key (optional, free tier — stays on this phone)</label>
+<input id="sTT">
+<button class="b" id="saveSet" type="button">Save settings</button>
+<p class="muted" id="setMsg"></p>
+</div>
+</section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
