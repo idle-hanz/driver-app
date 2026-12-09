@@ -1,7 +1,7 @@
 import {oldFiles,deleteOld,idb,wipe,importCsvs,importPdfs,loadData,renderPages,reparseIfOld,ensureSheet,dropDocs,readPdfPages,findWdsRow,looksLikeWds,pdfjs} from './lib.js';
 const $=s=>document.querySelector(s),DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 // this app's localStorage keys; 'Clear my data' removes only these (other apps share this origin)
-const OWN_KEYS=['packLoaded','changes','covBack','covTravel','covering','duties','hours','lsLastNote','lsNotif','remDismiss','settings','spareOff','ttCache'];
+const OWN_KEYS=['packLoaded','changes','covBack','covTravel','covering','duties','hours','lsLastNote','lsNotif','night','remDismiss','settings','spareOff','ttCache'];
 const LS={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set:(k,v)=>localStorage.setItem(k,JSON.stringify(v))};
 const DEF={depot:'Arnos Grove LU depot, Palmers Road, London N11',depotLL:'',homeLL:'',journey:35,margin:15,lie:30,allow:17,boAllow:0,ready:5,tt:'',};
 const _st=LS.get('settings',{});if(_st.ready===undefined)delete _st.lie;let S=Object.assign({},DEF,_st),DATA={notices:[],cards:{},compact:{}};
@@ -61,7 +61,7 @@ function weekView(){if(!$('#wk').options.length)wkOptions();const e=$('#wk').val
   const cov=r&&(r.cover||r.spare||r.covering)?`<div class="covline">${r.covering?`<span class="tag">Covering ${esc(r.covering.duty)}${r.covering.missing?' (no card)':r.covering.whole?' · whole duty':` · ${esc(r.covering.start.train)} ${r.covering.start.time} ${esc(r.covering.start.at)} · ${getOffTxt(r.covering,false)} · ${spareTxt(r.covering,false)}`}</span> <button type="button" class="chip covedit" data-d="${d}">Change</button> <button type="button" class="chip covclear" data-d="${d}">Clear</button>`:`<button type="button" class="chip covedit" data-d="${d}">Covering…</button>`}</div><div class="coved" id="coved-${d}"></div>`:'';
   const duty=`<label class="dutylab" for="duty-${d}">Duty</label><input id="duty-${d}" data-d="${d}" inputmode="numeric" placeholder="Duty" value="${esc(sp?v:v)}">`;
   const rest=`<div class="chips"><button type="button" class="chip${v==='RD'?' on':''}" data-d="${d}" data-c="RD">Rest</button></div>`;
-  if(mode==='today')return `<div class="card todaycard"><div class="daytop"><div class="todaytitle">${title}</div></div><div class="daymeta">${meta}</div>${duty}${rest}${cov}<button type="button" class="b open-card" data-day="${d}">Open card</button></div>`;
+  if(mode==='today')return `<div class="card todaycard"><div class="daytop"><div class="todaytitle">${title}</div></div><div class="daymeta">${meta}</div>${duty}${rest}${cov}${noticeChipHtml(d)}<button type="button" class="b open-card" data-day="${d}">Open card</button></div>`;
   return `<div class="day${sp?' rest':''}"><div class="daytop"><div>${title}</div><button type="button" class="chev open-card" data-day="${d}" aria-label="Open card">›</button></div>${duty}<div class="daymeta">${meta}</div>${cov}${rest}</div>`;
  };
  let todayH='',daysH='';
@@ -72,19 +72,30 @@ function weekView(){if(!$('#wk').options.length)wkOptions();const e=$('#wk').val
   root.querySelectorAll('.open-card').forEach(b=>b.onclick=()=>{cardFromWeek=b.dataset.day;document.querySelector('nav button[data-t=card]').click()});
   root.querySelectorAll('.covclear').forEach(b=>b.onclick=()=>{const c=covers();delete c[b.dataset.d];LS.set('covering',c);weekView()});
   root.querySelectorAll('.covedit').forEach(b=>b.onclick=()=>covEditor(b.dataset.d));
-  root.querySelectorAll('.chip:not(.covedit):not(.covclear)').forEach(b=>b.onclick=()=>{const du=duties();if(du[b.dataset.d]===b.dataset.c)delete du[b.dataset.d];else du[b.dataset.d]=b.dataset.c;LS.set('duties',du);weekView()});
+  root.querySelectorAll('.chip:not(.covedit):not(.covclear):not(.noticechip)').forEach(b=>b.onclick=()=>{const du=duties();if(du[b.dataset.d]===b.dataset.c)delete du[b.dataset.d];else du[b.dataset.d]=b.dataset.c;LS.set('duties',du);weekView()});
   root.querySelectorAll('input[data-d]').forEach(i=>i.onchange=()=>{const du=duties(),v=normCode(i.value);if(v)du[i.dataset.d]=v;else delete du[i.dataset.d];LS.set('duties',du);weekView()});
  }
- fillDays()}
+ fillDays();bindNotice($('#todayBox'));nextUp()}
 
-let brk=null; // bracket mode {date,duty,si,ei}
+let brk=null; // bracket mode {date,duty,si,ei,aim} aim 's' start or 'e' end
+// Latest relief at or before the spare finish, same rule as before. Null if the spare finish is not known.
+function brkAutoEnd(d,rows,i){const w=spareWin(d);if(!w||w.endLim==null)return null;const isEnd=j=>j===rows.length-1||rows[j+1].pi!==rows[j].pi;for(let j=rows.length-1;j>i;j--){const x=w.rel(rows[j].t);if(isEnd(j)&&x<1200&&x<=w.endLim)return j}return null}
+// Saved covering for this same duty, as row indexes. e:null means the last row.
+function brkFromSaved(d,duty,rows){const cv=covNorm(covers()[d]);if(!cv||String(cv.duty)!==String(duty)||!cv.s)return null;const si=rows.findIndex(r=>r.pi===cv.s.pi&&r.k===cv.s.k);if(si<0)return null;let ei=rows.length-1;if(cv.e){const j=rows.findIndex(r=>r.pi===cv.e.pi&&r.k===cv.e.k);ei=j>si?j:null}return{si,ei}}
 function brkView(){const d=brk.date,c=resolveFor(d,brk.duty),b=resolveFor(d,duties()[d]),son=b&&b.times&&b.times.sign_on?t2m(b.times.sign_on):null,lim=allowMin();
  const rows=cardRows(c.card);const el=$('#cardInfo');
- const step=brk.si==null?'Tap the row where you <b>take over</b>.':brk.ei==null?'Now tap the row where you <b>finish</b>, or use “To last row”.':'End set to the latest relief you can make before your spare finishes. Tap another row to change it, then Save.';
+ if(brk.aim!=='s'&&brk.aim!=='e')brk.aim=brk.si==null?'s':'e';if(brk.si==null)brk.aim='s';
+ const step=brk.si==null?'Tap the row where you <b>take over</b>.':brk.ei==null?(brk.aim==='s'?'Tap a row to set the <b>start</b>.':'Now tap the row where you <b>finish</b>, or use “To last row”.'):(brk.aim==='s'?'Tap a row to change the <b>start</b>. The end stays if it is still after the new start.':'Start and end set. Tap a row to change the end, or choose Set start. Then Save.');
  el.innerHTML=`<div class="covbox"><p><b>Covering ${esc(brk.duty)}</b> (${c.type}) · spare ${esc(duties()[d])} book-on ${son!=null?m2t(son):'unknown'}${son!=null?` · rows before ${m2t(son+lim)} (book-on + ${lim} min) can't be chosen`:''}</p><p>${step}</p>
+ <p class="brkpicks"><button type="button" class="b s brkaim${brk.aim==='s'?' on':''}" id="brkSetS" aria-pressed="${brk.aim==='s'}">Set start</button><button type="button" class="b s brkaim${brk.aim==='e'?' on':''}" id="brkSetE" aria-pressed="${brk.aim==='e'}" ${brk.si==null?'disabled':''}>Set end</button></p>
  <p><button class="b s" id="brkEnd" ${brk.si==null?'disabled':''}>To last row</button> <button class="b s" id="brkSave" ${brk.si==null?'disabled':''}>Save</button> <button class="b s" id="brkReset">Start again</button> <button class="b s" id="brkCancel">Cancel</button></p></div>`+bracketTable(c.card,brk.si==null?null:{si:brk.si,ei:brk.ei??(brk.si)},{pick:true,son,lim,endRel:(spareWin(d)||{}).endLim});
- el.querySelectorAll('.tap').forEach(tr=>tr.onclick=()=>{const i=+tr.dataset.i;if(brk.si==null||brk.ei!=null||i<brk.si){brk.si=i;brk.ei=null;const w=spareWin(d);if(w&&w.endLim!=null){const isEnd=j=>j===rows.length-1||rows[j+1].pi!==rows[j].pi;for(let j=rows.length-1;j>i;j--){const x=w.rel(rows[j].t);if(isEnd(j)&&x<1200&&x<=w.endLim){brk.ei=j;break}}}}else if(i<brk.si){brk.si=i}else brk.ei=i;brkView()});
- $('#brkEnd').onclick=()=>{const w=spareWin(d);if(w&&w.endLim!=null&&w.rel(rows[rows.length-1].t)>w.endLim){toast('The duty ends after your spare finishes. Tap the last row you can work.');return}brk.ei=rows.length-1;brkView()};$('#brkReset').onclick=()=>{brk.si=brk.ei=null;brkView()};$('#brkCancel').onclick=()=>{brk=null;cardView()};
+ $('#brkSetS').onclick=()=>{brk.aim='s';brkView()};$('#brkSetE').onclick=()=>{if(brk.si==null)return;brk.aim='e';brkView()};
+ el.querySelectorAll('.tap').forEach(tr=>tr.onclick=()=>{const i=+tr.dataset.i;
+  if(brk.si==null){brk.si=i;brk.ei=brkAutoEnd(d,rows,i);brk.aim='e'}
+  else if(brk.aim==='s'||i<brk.si){const keep=brk.ei!=null&&brk.ei>i?brk.ei:null;brk.si=i;brk.ei=keep;if(brk.ei==null)brk.aim='e'}
+  else if(i>brk.si)brk.ei=i;
+  brkView()});
+ $('#brkEnd').onclick=()=>{const w=spareWin(d);if(w&&w.endLim!=null&&w.rel(rows[rows.length-1].t)>w.endLim){toast('The duty ends after your spare finishes. Tap the last row you can work.');return}brk.ei=rows.length-1;brk.aim='e';brkView()};$('#brkReset').onclick=()=>{brk.si=brk.ei=null;brk.aim='s';brkView()};$('#brkCancel').onclick=()=>{brk=null;cardView()};
  $('#brkSave').onclick=()=>{const all=covers(),s=rows[brk.si],e=brk.ei==null||brk.ei===rows.length-1?null:rows[brk.ei];all[d]={duty:brk.duty,s:{pi:s.pi,k:s.k},e:e?{pi:e.pi,k:e.k}:null};LS.set('covering',all);{const t=LS.get('covTravel',{});delete t[d];LS.set('covTravel',t)}brk=null;toast('Covering saved');cardView()};
  $('#cardPages').innerHTML='';renderPages($('#cardPages'),c.card.pdf,c.card.pages,$('#cardPages').clientWidth||Math.min(innerWidth,800)-24,c.card.hl).catch(e=>console.warn(e))}
 // Spare window: book-on + allowance .. spare finish (minutes after book-on, so after-midnight works)
@@ -108,7 +119,7 @@ function covEditor(d){const el=$('#coved-'+d),cur=covers()[d]||{};
  const show=()=>{const v=inp.value.trim();if(!/^\d{3}$/.test(v)){pk.innerHTML='<p class="muted">Enter the 3-digit duty number.</p>';return}const c=resolveFor(d,v);
   if(!c||c.special||!c.card||!c.card.pickups||!c.card.pickups.length){pk.innerHTML=`<p class="err">No parsed running card with pick-ups for duty ${esc(v)} on this date.</p>`;return}
   const ok=!w||w.endLim==null||coverFit(c.card,w);pk.innerHTML=`<p class="muted">${c.type} card for ${esc(v)} found.</p>${ok?'':`<p class="err">Warning: duty ${esc(v)} doesn't fit your spare hours: no start after ${m2t(w.son+w.lim)} with a relief by ${m2t(w.son+w.endLim)}.</p>`}<button class="b" id="brkGo">Open card to mark start and end…</button>`;
-  pk.querySelector('#brkGo').onclick=e=>{e.stopPropagation();brk={date:d,duty:v,si:null,ei:null};cardFromWeek=d;document.querySelector('nav button[data-t=card]').click()}};
+  pk.querySelector('#brkGo').onclick=e=>{e.stopPropagation();const rows=cardRows(c.card),saved=brkFromSaved(d,v,rows);brk=saved?{date:d,duty:v,si:saved.si,ei:saved.ei,aim:'e'}:{date:d,duty:v,si:null,ei:null,aim:'s'};cardFromWeek=d;document.querySelector('nav button[data-t=card]').click()}};
  el.querySelectorAll('.englist button').forEach(b=>b.onclick=e=>{e.stopPropagation();inp.value=b.dataset.k;show();pk.scrollIntoView({block:'nearest'})});inp.oninput=show;el.onclick=e=>e.stopPropagation();show();inp.focus()}
 function normCode(v){v=String(v||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return'';if(/^(RD|R|REST.*|OFF)$/.test(v))return'RD';if(/^(AL|A|LEAVE|ANNUALLEAVE|HOL)$/.test(v))return'AL';if(/^(SP|SPARE|S)$/.test(v))return'SPARE';return v}
 (function migrate(){const du=duties();let ch=false;for(const k in du){const n=normCode(du[k]);if(n!==du[k]){ch=true;if(n)du[k]=n;else delete du[k]}}if(ch)LS.set('duties',du)})();
@@ -129,7 +140,7 @@ function bracketTable(card,sel,opts={}){const rows=cardRows({pickups:card.allPic
   for(const m of ms)if(r.k===0&&r.pi>0&&lastPi!==r.pi&&t2m(m.from)<=t2m(r.t)&&t2m(m.from)>t2m(rows[i-1].t))h+=`<div class="mealrow">Meal relief ${esc(m.from)}–${esc(m.to)} at ${esc(m.at)}</div>`;
   const dir=r.k===0&&r.p.rev?'Reverser':(r.dir||'');
   const train=r.k===0||i===sel?.si?esc(r.train):'';
-  h+=`<div data-i="${i}" class="purow${r.k===0?' pu':''}${early?' early':late?' late':''}${opts.pick?' tap':''}${inB?' inb':sel?' outb':''}${edge?' edge':''}"><div class="putop"><span class="putrain">${train}</span><span class="putime">${esc(r.t)}</span></div><div class="puplace">${esc(r.at)}${dir?' · '+esc(dir):''}</div>${opts.tail&&sel&&i===sel.ei?' <span class="tag getoffTag">Get off here</span>':''}</div>`;
+  h+=`<div data-i="${i}" class="purow${r.k===0?' pu':''}${early?' early':late?' late':''}${opts.pick&&!early&&!late?' tap':''}${inB?' inb':sel?' outb':''}${edge?' edge':''}"><div class="putop"><span class="putrain">${train}</span><span class="putime">${esc(r.t)}</span></div><div class="puplace">${esc(r.at)}${dir?' · '+esc(dir):''}</div>${opts.tail&&sel&&i===sel.ei?' <span class="tag getoffTag">Get off here</span>':''}</div>`;
   if(opts.tail&&sel&&i===sel.ei)h+=`<div class="tailrow">${opts.tail}</div>`;
   lastPi=r.pi});
  return h+'</div>'}
@@ -336,6 +347,9 @@ $('#boBtn').onclick=async()=>{const out=$('#boOut'),nowD=NOW(),hm=`${String(nowD
  out.innerHTML=spNote()+h+'<p class="muted">Check the form below, then tap <b>Add to log</b>.</p>';spBind();out.querySelectorAll('.pick button').forEach(b=>b.onclick=()=>{$('#hSame').checked=false;syncSame();$('#hTrain').value=b.dataset.v})};
 const SF={sDepot:'depot',sDepotLL:'depotLL',sHomeLL:'homeLL',sJourney:'journey',sMargin:'margin',sLie:'lie',sAllow:'allow',sBoAllow:'boAllow',sTT:'tt',sStaff:'staffNo'};
 function setView(){for(const[i,k]of Object.entries(SF))$('#'+i).value=S[k]}
+function applyNight(on){on=!!on;document.documentElement.classList.toggle('night',on);const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',on?'#000000':'#003688');const b=$('#nightMode');if(b){b.setAttribute('aria-pressed',on?'true':'false');b.classList.toggle('on',on);b.textContent=on?'Night mode (dim red): on':'Night mode (dim red)'}}
+applyNight(!!LS.get('night',false));
+$('#nightMode').onclick=()=>{const on=!document.documentElement.classList.contains('night');LS.set('night',on);applyNight(on)};
 $('#saveSet').onclick=()=>{for(const[i,k]of Object.entries(SF))S[k]=$('#'+i).value.trim();LS.set('settings',S);$('#setMsg').textContent='Saved.'};
 function setHash(h){try{history.replaceState(null,'','#'+h)}catch(e){location.hash=h}}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.t!=='card')setHash(b.dataset.t);document.querySelectorAll('nav button,section').forEach(x=>x.classList.remove('on'));b.classList.add('on');$('#'+b.dataset.t).classList.add('on');
@@ -373,7 +387,7 @@ $('#fDir').onchange=e=>withDiff(async()=>{const all=[...e.target.files],csv=all.
  await doPdfs(pdf,`${csv.length} CSVs read (${c.dut} duties). `);e.target.value=''});
 $('#clearData').onclick=async()=>{if(!confirm('Delete all notices, PDFs, duties, hours and other settings from this phone?\n\nKept: your TomTom key, home location, staff number and setup choices.'))return;await wipe();const s0=LS.get('settings',{}),keep={};for(const k of['tt','homeLL','lieOn','hoursOn','setupDone','staffNo'])if(s0[k]!=null&&s0[k]!=='')keep[k]=s0[k];OWN_KEYS.forEach(k=>localStorage.removeItem(k));LS.set('settings',keep);location.reload()};
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),4000)}
-reparseIfOld().then(r=>{if(r)toast('Updated card data')}).catch(e=>toast('Card data update failed: '+(e&&e.message||e))).then(reload).then(()=>{const w=new URLSearchParams(location.search).get('week');wkOptions();if(w){const e=sat(w);if(![...$('#wk').options].some(x=>x.value===e))$('#wk').insertAdjacentHTML('afterbegin',`<option value="${e}">w/e Sat ${e}</option>`);$('#wk').value=e}weekView();cardView();
+reparseIfOld().then(r=>{if(r)toast('Updated card data')}).catch(e=>toast('Card data update failed: '+(e&&e.message||e))).then(reload).then(()=>{const w=new URLSearchParams(location.search).get('week');wkOptions();if(w){const e=sat(w);if(![...$('#wk').options].some(x=>x.value===e))$('#wk').insertAdjacentHTML('afterbegin',`<option value="${e}">w/e Sat ${e}</option>`);$('#wk').value=e}weekView();cardView();remindersView();
  const hm=(location.hash||'').slice(1).split('/'),tab=hm[0];if(tab&&document.querySelector(`nav button[data-t="${tab}"]`)){if(tab==='card'&&/^\d{4}-\d\d-\d\d$/.test(hm[1]||''))cardFromWeek=hm[1];document.querySelector(`nav button[data-t="${tab}"]`).click()}});
 // After a roster PDF is read and the "Confirm your week" box is ready: go to the Week tab and bring the box (and its confirm button) into view
 function jumpToRosterConfirm(){const box=$('#rosterBox');if(!box||box.hidden||!box.querySelector('#rosterApply'))return;
@@ -426,7 +440,7 @@ async function fillFromRosterFile(file){const box=$('#rosterBox');
   showRosterConfirm(row,file.name||'roster PDF');jumpToRosterConfirm()}
  catch(e){if(box){box.hidden=false;box.innerHTML=`<p class="err">Could not read that file: ${esc(e&&e.message||e)}</p><button class="b s" id="rosterCancel">OK</button>`;$('#rosterCancel').onclick=()=>{box.hidden=true;box.innerHTML=''}}}}
 
-const APP_VERSION='agr-v48';{const v=document.getElementById('appVer');if(v){v.textContent='App version '+APP_VERSION;if(window.caches)caches.keys().then(k=>{v.textContent+=' · offline copy '+(k.filter(x=>/^agr-v/.test(x)).join(', ')||'none yet')})}}
+const APP_VERSION='agr-v49';{const v=document.getElementById('appVer');if(v){v.textContent='App version '+APP_VERSION;if(window.caches)caches.keys().then(k=>{v.textContent+=' · offline copy '+(k.filter(x=>/^agr-v/.test(x)).join(', ')||'none yet')})}}
 if('serviceWorker'in navigator){let had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update()})});navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)location.reload();had=true})}
 // ---- Swipe between tabs (follows the top menu order) ----
 (function(){const order=[...document.querySelectorAll('nav button')].map(b=>b.dataset.t);let s=null;
@@ -479,7 +493,7 @@ async function planDay(date){const r=resolve(date);if(!r)return{r};if(r.special)
  const pk=(r.card&&r.card.pickups)||[],first=pk[0];const wake=first&&!r.cover&&!r.spare?t2m(first.time)-10:son-10;const j=await driveTime(date,arrive);return{r,cov,son,leave:j.leave,drive:j,wake,first}}
 function todayDone(){const n=NOW();if(n.getHours()>=15)return true;const r=resolve(todayISO());if(!r||r.special)return true;const off=r.times&&r.times.sign_off;if(!off||!/^\d\d:\d\d/.test(off))return false;
  const son=r.times.sign_on&&/^\d\d:\d\d/.test(r.times.sign_on)?t2m(r.times.sign_on):0,nowM=n.getHours()*60+n.getMinutes();return((nowM-son+1440)%1440)>((t2m(off.slice(0,5))-son+1440)%1440)}
-async function tomorrowCard(){const els=['#tmrW','#tmrP'].map(s=>$(s)).filter(Boolean);if(!todayDone()){els.forEach(e=>e.innerHTML='');return}
+async function tomorrowCard(){nextUp();const els=['#tmrW','#tmrP'].map(s=>$(s)).filter(Boolean);if(!todayDone()){els.forEach(e=>e.innerHTML='');return}
  const d=addD(todayISO(),1),dd=new Date(d+'T12:00:00'),lbl=`${DAYS[dd.getDay()]} ${d.slice(8)}/${d.slice(5,7)}`,ch=(LS.get('changes',{})[d]||{}).seen===false?' <span class="tag chgb">Changed</span>':'';
  const p=await planDay(d),r=p.r;let h=`<div class="tmr"><p class="muted">Tomorrow · ${lbl}${ch}</p>`;
  if(!r)h+='<p class="big">No duty entered for tomorrow</p>';
@@ -491,7 +505,8 @@ async function tomorrowCard(){const els=['#tmrW','#tmrP'].map(s=>$(s)).filter(Bo
    const f=p.cov?p.cov.start:p.first;if(f)h+=`<tr><td>${p.cov?'Take over':'First pick-up'}</td><td><b>${esc(f.train)}</b> ${f.time} ${esc(f.at)} · ${f.rev?'Reverser':esc(f.dir&&f.dir!=='see card'?f.dir:'')}</td></tr>`;
    if(p.cov)h+=`<tr><td>Get off</td><td>${getOffTxt(p.cov).replace(/^Get off /,'')}</td></tr><tr><td>Spare</td><td>${spareTxt(p.cov).replace(/^Spare /,'')}</td></tr>`;
    h+=`</table>${p.cov?backSlot(d,p.cov):''}<p><button class="b s tmrWake">Set wake alarm (${m2t(p.wake)})</button></p>`}}
- h+='</div>';els.forEach(e=>{e.innerHTML=h;fillBack(e);const b=e.querySelector('.tmrWake');if(b)b.onclick=()=>{alarmDay=d;alarm(p.wake,'Wake up - sign on soon');setTimeout(()=>alarmDay=null,3000)}})}
+ h+=noticeChipHtml(d)+(r&&r.duty!=='RD'&&r.duty!=='AL'?`<button type="button" class="b open-card" data-day="${d}">Running card</button>`:'');
+ h+='</div>';els.forEach(e=>{e.innerHTML=h;fillBack(e);bindNotice(e);const b=e.querySelector('.tmrWake');if(b)b.onclick=()=>{alarmDay=d;alarm(p.wake,'Wake up - sign on soon');setTimeout(()=>alarmDay=null,3000)};e.querySelectorAll('.open-card').forEach(btn=>btn.onclick=()=>{cardFromWeek=btn.dataset.day;document.querySelector('nav button[data-t=card]').click()})})}
 // ---- Line status alert (checks only while the app is open or just reopened) ----
 let LSTAT=null,lsTimer=null;
 async function lsCheck(){try{const j=await (await fetch('https://api.tfl.gov.uk/Line/piccadilly/Status',{cache:'no-store'})).json();const s=(j[0]&&j[0].lineStatuses)||[];if(!s.length)throw new Error('no status');
@@ -515,11 +530,48 @@ addEventListener('pageshow',e=>{if(e.persisted)sheetCheck()});addEventListener('
  nb.onclick=async()=>{if(!('Notification'in window))return upd();if(LS.get('lsNotif',false)&&Notification.permission==='granted'){LS.set('lsNotif',false);return upd()}const p=await Notification.requestPermission();LS.set('lsNotif',p==='granted');upd()};upd()}}
 setTimeout(()=>{lsCheck();lsSchedule();tomorrowCard();remindersView()},800);setInterval(tomorrowCard,10*60e3);
 
+// ---- Next up: only times already on today's card. Nothing if the card, the times, or the duty aren't there. ----
+function nextUp(){const el=$('#nextUp');if(!el)return;el.innerHTML=nextUpHtml()}
+function nextUpHtml(){const nowD=NOW(),now=+nowD,date=todayISO(),r=resolve(date);
+ if(!r||r.special||r.cover||(r.spare&&!(r.covering&&!r.covering.missing))||(r.covering&&r.covering.missing))return'';
+ if(!r.times||!/^\d\d:\d\d/.test(r.times.sign_on||'')||!r.card||!r.card.pickups||!r.card.pickups.length)return'';
+ const ps=r.card.pickups,on=t2m(r.times.sign_on);
+ const at=t=>{const dt=new Date(`${date}T${t}:00`);if(t2m(t)<on-60)dt.setDate(dt.getDate()+1);return dt};
+ const end=(p,i)=>p.relief?at(p.relief):ps[i+1]?at(ps[i+1].time):new Date(+at(p.time)+4*3600e3);
+ if(now<+at(r.times.sign_on))return'';
+ if(r.covering&&!r.covering.missing){if(!r.covering.end||!/^\d\d:\d\d/.test(r.covering.end.t||'')||now>=+at(r.covering.end.t))return''}
+ else{const off=r.times.sign_off||'';if(/^\d\d:\d\d/.test(off.slice(0,5))&&now>=+at(off.slice(0,5)))return''}
+ const cur=ps.findIndex((p,i)=>now<+end(p,i));if(cur<0)return'';
+ const parts=[],RL=reliefOf(r,ps,cur);if(RL)parts.push((RL.getOff?'Get off ':'relief ')+relTxt(RL));
+ const nxt=ps.find(p=>/^\d\d:\d\d/.test(p.time||'')&&+at(p.time)>now);if(nxt)parts.push('next '+esc(nxt.train)+' '+esc(nxt.time)+' '+esc(nxt.at));
+ const meal=(r.card.meals||[]).find(m=>/^\d\d:\d\d/.test(m.from||'')&&+at(m.from)>now);if(meal)parts.push('Meal '+esc(meal.from)+'–'+esc(meal.to)+' at '+esc(meal.at));
+ return parts.length?'<p class="nextup">Next up: '+parts.join(' · ')+'</p>':''}
+function noticesOn(date){return (DATA.notices||[]).filter(n=>n&&n.notice&&Array.isArray(n.dates)&&n.dates.includes(date))}
+function noticeChipHtml(date){const ns=noticesOn(date);if(!ns.length)return'';
+ const chips=ns.map(n=>`<button type="button" class="chip noticechip" data-n="${esc(n.notice)}">Notice ${esc(n.notice)}</button>`).join('');
+ const head=ns.length>=2?`<p class="notewarn">⚠ ${ns.length} notices: ${ns.map(n=>esc(n.notice)).join(' · ')}</p>`:'';
+ return head+`<div class="chips noticechips">${chips}</div>`}
+function bindNotice(root){if(!root)return;root.querySelectorAll('.noticechip').forEach(b=>b.onclick=ev=>{ev.stopPropagation();openNotice(b.dataset.n)})}
+async function openNotice(notice){const view=$('#noticeView');if(!view)return;const pages=$('#noticePages'),title=$('#noticeTitle');
+ view.hidden=false;if(title)title.textContent='Notice '+notice;pages.innerHTML='<p class="muted">Loading…</p>';
+ const id=String(notice||'').replace(/\//g,''),keys=(await idb.keys('pdfs').catch(()=>[]))||[];
+ const name=keys.includes('C-'+id+'.pdf')?'C-'+id+'.pdf':keys.includes('RC-'+id+'.pdf')?'RC-'+id+'.pdf':null;
+ if(!name){pages.innerHTML='<p class="err">Notice PDF not on this phone</p>';return}
+ try{const blob=await idb.get('pdfs',name);if(!blob){pages.innerHTML='<p class="err">Notice PDF not on this phone</p>';return}
+  const doc=await pdfjs.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise,list=[];for(let i=1;i<=doc.numPages;i++)list.push(i);try{await doc.destroy()}catch(e){}
+  if(!list.length){pages.innerHTML='<p class="err">Notice PDF not on this phone</p>';return}
+  await renderPages(pages,name,list,pages.clientWidth||Math.min(innerWidth,800)-24)}
+ catch(e){pages.innerHTML='<p class="err">Could not draw the notice.</p>'}}
+{const nc=$('#noticeClose');if(nc)nc.onclick=()=>{const v=$('#noticeView');if(v)v.hidden=true;const p=$('#noticePages');if(p){p.innerHTML='';p._tok=(p._tok||0)+1;p._sheet=null}}}
 // ---- Notice reminder: uses only dates parsed from the loaded files ----
 function remindersView(){const el=$('#remW');if(!el)return;const t=todayISO(),in7=addD(t,7),in14=addD(t,14),dis=LS.get('remDismiss',{}),out=[];
  const fmt=d=>{const x=new Date(d+'T12:00:00');return`${DAYS[x.getDay()].slice(0,3)} ${d.slice(8)}/${d.slice(5,7)}`};
- for(const n of DATA.notices||[]){const ds=(n.dates||[]).filter(Boolean).sort();if(!ds.length)continue;const end=ds[ds.length-1];if(end>=t&&end<=in7)out.push({k:'n:'+n.notice,h:`Notice ${esc(n.notice)} ends ${fmt(end)}, load the next one when it's out.`})}
- for(const b of DATA.normal||[])if(b.until&&b.until>=t&&b.until<=in7)out.push({k:'b:'+(b.timetable||b.pdf)+':'+b.until,h:`Duty book ${esc(b.timetable||'')} ends ${fmt(b.until)}, load the new book when it's out.`});
+ for(const n of DATA.notices||[]){const ds=(n.dates||[]).filter(Boolean).sort();if(!ds.length)continue;const end=ds[ds.length-1],k='n:'+n.notice+':'+end;
+  if(end<t)out.push({k,h:`Notice ${esc(n.notice)} ended ${fmt(end)}, load the next one when it's out.`});
+  else if(end<=in7)out.push({k,h:`Notice ${esc(n.notice)} ends ${fmt(end)}, load the next one when it's out.`})}
+ for(const b of DATA.normal||[]){if(!b.until)continue;if((DATA.normal||[]).some(o=>o!==b&&o.from&&b.from&&o.from>b.from&&o.from<=t))continue;const k='b:'+(b.timetable||b.pdf)+':'+b.until;
+  if(b.until<t)out.push({k,h:`Duty book ${esc(b.timetable||'')} ended ${fmt(b.until)}, load the new book when it's out.`});
+  else if(b.until<=in7)out.push({k,h:`Duty book ${esc(b.timetable||'')} ends ${fmt(b.until)}, load the new book when it's out.`})}
  for(const[d,v]of Object.entries(duties()).sort()){if(d<t||d>in14||!v)continue;const r=resolve(d);if(!r||r.special)continue;
   if(r.type==='Engineering'&&!r.card&&!r.spare&&!r.cover&&!(r.covering&&!r.covering.missing))out.push({k:'d:'+d+':'+r.notice,h:`${fmt(d)} duty ${esc(r.duty)} is in engineering notice ${esc(r.notice)} but its running card PDF isn't loaded.`});
   if(r.type==='Normal'&&r.warn)out.push({k:'p:'+d,h:`${fmt(d)} is after the end of the loaded duty book. Load the new book or the notice for that day.`})}

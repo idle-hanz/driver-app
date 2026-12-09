@@ -116,3 +116,36 @@ input.vh{min-height:0;height:1px;width:1px}
 .todaycard .daymeta b{font-size:28px}
 .pick button{min-height:48px;padding:12px 14px;font-size:16px}
 .coved .englist .chip{min-height:48px;padding:8px 4px}
+.brkpicks{display:flex;gap:8px}
+.brkpicks .b{flex:1 1 0;width:auto;margin:0;min-height:48px}
+.brkpicks .b.on{background:#dc241f;color:#fff;border-color:#ffd24a}
+.purow.tap{cursor:pointer}
+.nextup{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:#161e40;border:2px solid #dc241f;font-size:18px;font-weight:700}
+.notewarn{margin:8px 0 0;font-size:18px;font-weight:700}
+.noticeview{position:fixed;inset:0;z-index:80;background:#0b1020;color:#eef;overflow:auto;padding:12px;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.noticeview .b{position:sticky;top:0;z-index:1}
+#nightMode.on{box-shadow:inset 0 0 0 3px #ffd24a}
+html.night{color-scheme:dark;background:#000;color:#d85e52}
+html.night body,html.night .noticeview{background:#000;color:#d85e52}
+html.night header,html.night nav,html.night .card,html.night .tmr,html.night .nextup,html.night .covbox,html.night .toast,html.night .pagehint,html.night #dk{background:#000;color:#d85e52}
+html.night header{border-bottom:1px solid #d14b3f}
+html.night nav button{color:#d85e52}
+html.night nav button.on{background:#1a0808;color:#f0b4ae;border-bottom-color:#d14b3f}
+html.night a,html.night .muted,html.night label,html.night summary,html.night .purow .puplace,html.night .hlog .hl2,html.night .dkhint{color:#d85e52}
+html.night .card,html.night .tmr,html.night .nextup,html.night .covbox,html.night .rosterbox,html.night .rem,html.night .ls,html.night .mealbox,html.night .mealrow,html.night .tailrow{border:1px solid #d14b3f;background:#000;color:#d85e52}
+html.night input,html.night select,html.night textarea,html.night #dk input{background:#000;color:#d85e52;border:1px solid #d14b3f}
+html.night #dk input:placeholder-shown{background:#1a0808;color:#d85e52}
+html.night button.b,html.night label.b,html.night a.b,html.night a.getlatest,html.night button.b.s,html.night label.b.s,html.night a.b.s,html.night .pick button,html.night .chip,html.night button.chev{background:#2a0e0c;color:#f0b4ae;border:1px solid #d14b3f}
+html.night button.b.on,html.night .brkpicks .b.on,html.night .pick button.on,html.night .chip.on,html.night #nightMode.on{background:#4a1814;color:#f0b4ae;border-color:#f0b4ae;box-shadow:none}
+html.night .tag,html.night .tno,html.night .eng,html.night .chgb,html.night .getoffTag{background:#2a0e0c;color:#f0b4ae}
+html.night .trainno,html.night .big,html.night .keytime b{color:#f0b4ae}
+html.night .purow,html.night .purow.inb,html.night .purow.edge{background:#000;color:#d85e52;outline-color:#d14b3f}
+html.night .todaycard,html.night #wk.cur{border-color:#d14b3f}
+html.night td,html.night th{border-bottom-color:#5a2420;color:#d85e52}
+html.night .err{background:#1a0808;color:#f0b4ae}
+html.night .ok,html.night .restday,html.night .day.rest input{color:#d85e52}
+html.night .lsok,html.night .lsmin,html.night .lssev,html.night .lserr{background:#000;color:#d85e52;border-color:#d14b3f}
+html.night .pagehint.ready,html.night .pagehint.show{background:#1a0808;color:#f0b4ae}
+html.night button:focus-visible,html.night a:focus-visible,html.night summary:focus-visible{outline-color:#d85e52}
+html.night canvas.rc{background:#000;filter:invert(1) hue-rotate(180deg) sepia(.7) saturate(2.4) brightness(.72)}
+html.night .donecat img{filter:brightness(.4) sepia(.5)}

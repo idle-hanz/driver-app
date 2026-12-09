@@ -6,6 +6,7 @@
 <title>Sleepy Cat</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#003688">
+<script>try{if(JSON.parse(localStorage.getItem('night'))){document.documentElement.classList.add('night');var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content','#000000')}}catch(e){}</script>
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
 <link rel="icon" type="image/png" href="favicon.png">
@@ -24,6 +25,7 @@
 </div>
 <main>
 <section id="week" class="on">
+<div id="nextUp"></div>
 <div id="todayBox"></div>
 <div id="lsW"></div>
 <div id="remW"></div>
@@ -133,6 +135,9 @@
 </section>
 <section id="set">
 <div class="card">
+<button type="button" class="b s" id="nightMode" aria-pressed="false">Night mode (dim red)</button>
+</div>
+<div class="card">
 <b>My files (stay on this phone only)</b>
 <label class="b loadpdf" for="fPdf">Load PDFs</label>
 <input type="file" id="fPdf" multiple class="vh">
@@ -195,6 +200,11 @@
 </div>
 </section>
 </main>
+<div id="noticeView" class="noticeview" hidden>
+<button type="button" class="b" id="noticeClose">Close</button>
+<p id="noticeTitle" class="big"></p>
+<div id="noticePages"></div>
+</div>
 <script type="module" src="app.js"></script>
 </body>
 </html>
