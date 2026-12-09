@@ -361,7 +361,7 @@ async function expandZips(files){const out=[],notes=[],zips=[];for(const f of fi
   try{const {unzipSync}=await import('./vendor/fflate.mjs');const base=n=>n.split(/[\\/]/).pop();const all=unzipSync(new Uint8Array(await f.arrayBuffer()),{filter:x=>/\.pdf$/i.test(x.name)&&!/(^|[\\/])(__MACOSX|\.)/.test(x.name)});
    const names=Object.keys(all);for(const n of names)out.push(new File([all[n]],base(n),{type:'application/pdf'}));notes.push(`${f.name}: ${names.length} PDF${names.length===1?'':'s'} inside`);zips.push({name:f.name,n:names.length})}
   catch(e){notes.push(`${f.name}: could not open the zip (${e.message||e})`)}}return{files:out,notes,zips}}
-async function doPdfs(files,pre=''){const msg=$('#impMsg');msg.className='muted';{const z=await expandZips(files);files=z.files;if(z.notes.length)pre+=z.notes.map(esc).join('<br>')+'<br>';let zp=(z.zips||[]).filter(x=>x.n>0).pop()}
+async function doPdfs(files,pre=''){const msg=$('#impMsg');msg.className='muted';let zp;{const z=await expandZips(files);files=z.files;if(z.notes.length)pre+=z.notes.map(esc).join('<br>')+'<br>';zp=(z.zips||[]).filter(x=>x.n>0).pop()}
  {const keep=[],wds=[];for(const f of files){try{const pages=await readPdfPages(f);if(looksLikeWds(pages))wds.push(f);else keep.push(f)}catch(e){keep.push(f)}}
   for(const f of wds)await fillFromRosterFile(f);files=keep;if(wds.length&&!files.length){msg.className='ok';msg.textContent=(pre||'')+'Roster read for your week (PDF not kept).';return}}
  try{if(!files.length){msg.textContent=(pre||'')+'Nothing left to import.';return}const r=await importPdfs(files,m=>msg.textContent='Reading '+m);await reload();if(zp&&r&&r.pdfs>0)notePack(zp.name);
@@ -426,7 +426,7 @@ async function fillFromRosterFile(file){const box=$('#rosterBox');
   showRosterConfirm(row,file.name||'roster PDF');jumpToRosterConfirm()}
  catch(e){if(box){box.hidden=false;box.innerHTML=`<p class="err">Could not read that file: ${esc(e&&e.message||e)}</p><button class="b s" id="rosterCancel">OK</button>`;$('#rosterCancel').onclick=()=>{box.hidden=true;box.innerHTML=''}}}}
 
-const APP_VERSION='agr-v47';{const v=document.getElementById('appVer');if(v){v.textContent='App version '+APP_VERSION;if(window.caches)caches.keys().then(k=>{v.textContent+=' · offline copy '+(k.filter(x=>/^agr-v/.test(x)).join(', ')||'none yet')})}}
+const APP_VERSION='agr-v48';{const v=document.getElementById('appVer');if(v){v.textContent='App version '+APP_VERSION;if(window.caches)caches.keys().then(k=>{v.textContent+=' · offline copy '+(k.filter(x=>/^agr-v/.test(x)).join(', ')||'none yet')})}}
 if('serviceWorker'in navigator){let had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update()})});navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)location.reload();had=true})}
 // ---- Swipe between tabs (follows the top menu order) ----
 (function(){const order=[...document.querySelectorAll('nav button')].map(b=>b.dataset.t);let s=null;
